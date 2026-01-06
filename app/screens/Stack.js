@@ -9,12 +9,13 @@ import AddOfficialTimeTrialScreen from './AddOfficialTimeTrialScreen/AddOfficial
 import DateandDistanceUnitSelectionScreen from './DateandDistanceUnitSelectionScreen/DateandDistanceUnitSelectionScreen';
 import JoinClubScreen from './JoinClubScreen/JoinClubScreen';
 import TimeTrialReportScreen from './TimeTrialReportScreen/TimeTrialReportScreen';
+import ClubTimeTrialsScreen from './ClubTimeTrialsScreen';
 
 const StackNav = createStackNavigator();
 console.log("Stack rendering");
 export default function Stack() {
   return (
-    <StackNav.Navigator>
+    <StackNav.Navigator screenOptions={{ headerShown: false }}>
       <StackNav.Screen name="Login" component={LoginScreen} />
       <StackNav.Screen name="Registration" component={RegistrationScreen} />
       <StackNav.Screen name="Bottom" component={BottomTab} />
@@ -24,6 +25,7 @@ export default function Stack() {
       <StackNav.Screen name="DateandDistanceUnitSelection" component={DateandDistanceUnitSelectionScreen} />
       <StackNav.Screen name="JoinClub" component={JoinClubScreen} />
       <StackNav.Screen name="TimeTrialReport" component={TimeTrialReportScreen} />
+      <StackNav.Screen name="ClubTimeTrialsScreen" component={ClubTimeTrialsScreen} />
     </StackNav.Navigator>
   );
 }

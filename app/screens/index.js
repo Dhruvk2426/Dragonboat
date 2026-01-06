@@ -9,7 +9,3 @@ export { default as DateandDistanceUnitSelectionScreen } from './DateandDistance
 export { default as JoinClubScreen } from './JoinClubScreen/JoinClubScreen'
 export { default as TimeTrialReportScreen } from './TimeTrialReportScreen/TimeTrialReportScreen'
 
-import { registerRootComponent } from 'expo';
-import App from './App';
-
-registerRootComponent(App);

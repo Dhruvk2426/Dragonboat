@@ -22,10 +22,20 @@ export default function LoginScreen({ navigation }) {
     try {
       const response = await signInWithEmailAndPassword(auth, email, password);
       console.log(response);
-      navigation.replace('Bottom');
+      // Ensure user lands on LandingScreen tab after login
+      navigation.reset({
+        index: 0,
+        routes: [
+          { name: 'Bottom', params: { screen: 'Landing' } },
+        ],
+      });
     } catch (error) {
       console.log(error);
-      alert("Sign In Failed: " + error.message);
+      if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password') {
+        alert('The username or password is incorrect. Please try again.');
+      } else {
+        alert("Sign In Failed: " + error.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -38,7 +48,8 @@ export default function LoginScreen({ navigation }) {
         keyboardShouldPersistTaps="always">
         <Image
           style={styles.logo}
-          source={require('../../assets/icon.png')}
+          source={require('../../assets/loginicon.jpg')}
+          resizeMode="contain"
         />
         <TextInput
           style={styles.input}

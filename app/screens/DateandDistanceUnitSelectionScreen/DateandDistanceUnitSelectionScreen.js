@@ -1,68 +1,65 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, ScrollView, Keyboard, TouchableWithoutFeedback, Alert } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
+import { TextInput as PaperTextInput } from 'react-native-paper';
+import DropDownPicker from 'react-native-dropdown-picker';
 import moment from 'moment-timezone';
 import { collection, query, where, getDocs, getDoc, doc } from 'firebase/firestore';
 import { FIREBASE_DB, FIREBASE_AUTH } from '../../firebase/config';
 
 const DateDistanceSelectionScreen = ({ navigation }) => {
-    const [distance, setDistance] = useState('');
-    const [distanceUnit, setDistanceUnit] = useState('meters');
-    const [showDistanceUnitDropdown, setShowDistanceUnitDropdown] = useState(false);
-    const [showClubDropdown, setShowClubDropdown] = useState(false);
+    useEffect(() => {
+        navigation.setOptions({
+            headerLeft: () => (
+                <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginLeft: 10 }}>
+                    <Text style={{ fontSize: 18 }}>{'< Back'}</Text>
+                </TouchableOpacity>
+            ),
+            title: 'Date and Distance Selection',
+        });
+    }, [navigation]);
     const [selectedClub, setSelectedClub] = useState(null);
-    const [clubOptions, setClubOptions] = useState([]);
+    const [clubOptions, setClubOptions] = useState([]); // [{id, name}]
+    const [openClubDropdown, setOpenClubDropdown] = useState(false);
     const [month, setMonth] = useState('');
     const [day, setDay] = useState('');
     const [year, setYear] = useState('');
 
-    const distanceUnits = ["meters", "miles"];
-
-    const toggleDistanceUnitDropdown = () => {
-        setShowDistanceUnitDropdown(!showDistanceUnitDropdown);
-    };
-
-    const toggleClubDropdown = () => {
-        setShowClubDropdown(!showClubDropdown);
-    };
-
-    const selectDistanceUnit = (unit) => {
-        setDistanceUnit(unit);
-        setShowDistanceUnitDropdown(false);
-    };
+    
 
     const selectClub = (club) => {
         setSelectedClub(club);
         setShowClubDropdown(false);
     };
 
+    // Define handleNext function to handle the Next button press
     const handleNext = () => {
-        // Check if all fields are filled out
-        if (!month || !day || !year || !distance || !distanceUnit || !selectedClub) {
-            Alert.alert('Incomplete Fields', 'Please fill out all fields.');
-            return;
-        }
-    
         // Validate the date
         const inputDate = `${month}/${day}/${year}`;
         if (!moment(inputDate, 'MM/DD/YYYY', true).isValid()) {
             Alert.alert('Invalid Date', 'Please enter a valid date in the format MM/DD/YYYY.');
             return;
         }
-    
+
         const currentDate = moment().startOf('day'); // Start of the current day for comparison
         const selectedDate = moment(inputDate, 'MM/DD/YYYY').startOf('day');
+        const yearNum = parseInt(year, 10);
+        if (isNaN(yearNum) || yearNum < 1900) {
+            Alert.alert('Invalid Year', 'Year must be 1900 or later.');
+            return;
+        }
         if (selectedDate.isAfter(currentDate)) {
             Alert.alert('Future Date', 'Please select a date that is not in the future.');
             return;
         }
-    
-        // Navigate to the next screen
+
+        // Find the selected club object to get its name
+        const selectedClubObj = clubOptions.find(club => club.id === selectedClub);
+
+        // Navigate to the next screen, passing both clubCode (doc ID) and clubName (display name)
         navigation.navigate('AddOfficialTimeTrial', {
             date: selectedDate.format('MM/DD/YYYY'),
-            distance,
-            distanceUnit,
-            clubName: selectedClub || 'Not Selected' // Ensure clubName is always a string
+            clubCode: selectedClub, // doc ID for Firestore
+            clubName: selectedClubObj ? selectedClubObj.name : ''
         });
     };
     
@@ -77,81 +74,42 @@ const DateDistanceSelectionScreen = ({ navigation }) => {
                     console.log("No user is signed in.");
                     return;
                 }
-
-                const userDocRef = doc(FIREBASE_DB, 'Users', user.email);
-                const userDoc = await getDoc(userDocRef);
-                const userData = userDoc.data();
-
-                if (!userData) {
-                    console.log("No user data found.");
-                    return;
-                }
-
-                const clubCodes = [...(userData.coach || []), ...(userData.assistant_coach || [])];
-                console.log("Club codes:", clubCodes);
-
-                if (clubCodes.length === 0) {
-                    console.log("No clubs found for this user.");
-                    return;
-                }
-
-                const clubsCollection = collection(FIREBASE_DB, 'Clubs');
-                const clubQueries = clubCodes.map(code => getDoc(doc(clubsCollection, code)));
-                const clubDocs = await Promise.all(clubQueries);
-
-                const clubs = clubDocs.map(doc => {
-                    if (doc.exists()) {
-                        return doc.data().clubName;
-                    }
-                    return null;
-                }).filter(name => name !== null);
-
+                const clubsRef = collection(FIREBASE_DB, 'Clubs');
+                const q = query(clubsRef, where('createdBy', '==', user.email));
+                const snapshot = await getDocs(q);
+                const clubs = snapshot.docs
+                    .map(doc => ({ id: doc.id, name: doc.data().clubName }))
+                    .filter(club => club.name);
                 console.log("Clubs:", clubs);
-
-                if (clubs.length > 0) {
-                    setClubOptions(clubs);
-                    if (clubs.length === 1) {
-                        setSelectedClub(clubs[0]);
-                    }
-                } else {
-                    Alert.alert('No Clubs Found', 'You are not a coach or assistant coach for any clubs.');
-                }
+                setClubOptions(clubs);
+                // Do not auto-select a club, let user pick
             } catch (error) {
                 console.error("Error fetching user clubs:", error);
             }
         };
-
         fetchUserClubs();
     }, []);
 
     return (
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-            <ScrollView contentContainerStyle={styles.container}>
+        <View style={{ flex: 1 }}>
+            <TouchableOpacity style={styles.absoluteBackButton} onPress={() => navigation.goBack()}>
+                <Text style={{ color: '#2196F3', fontSize: 18 }}>← Back</Text>
+            </TouchableOpacity>
+            <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
                 {/* Club Selection */}
                 <View style={styles.clubContainer}>
-                    <View style={styles.clubLabelContainer}>
-                        <Text style={styles.clubLabel}>Select Club:</Text>
-                        <TouchableOpacity style={styles.dropdownTrigger} onPress={toggleClubDropdown}>
-                            <Text>{selectedClub || "Select Club"}</Text>
-                        </TouchableOpacity>
-                        <Modal
-                            visible={showClubDropdown}
-                            animationType="slide"
-                            transparent={true}
-                        >
-                            <View style={styles.modalContainer}>
-                                {clubOptions.map((club, index) => (
-                                    <TouchableOpacity
-                                        key={index}
-                                        style={styles.dropdownItem}
-                                        onPress={() => selectClub(club)}
-                                    >
-                                        <Text>{club}</Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-                        </Modal>
-                    </View>
+                    <Text style={styles.clubLabel}>Select Club:</Text>
+                    <DropDownPicker
+                        open={openClubDropdown}
+                        setOpen={setOpenClubDropdown}
+                        value={selectedClub}
+                        setValue={setSelectedClub}
+                        items={clubOptions.map(club => ({ label: club.name, value: club.id }))}
+                        placeholder="Select Club"
+                        style={{ marginBottom: 0 }}
+                        zIndex={2000}
+                        disabled={clubOptions.length === 0}
+                    />
                 </View>
 
                 {/* Date Inputs */}
@@ -186,41 +144,12 @@ const DateDistanceSelectionScreen = ({ navigation }) => {
                 </View>
 
                 {/* Distance Input and Unit Dropdown */}
-                <View style={styles.distanceContainer}>
-                    <TextInput
-                        style={styles.distanceInput}
-                        placeholder="Enter Distance"
-                        keyboardType="numeric"
-                        value={distance}
-                        onChangeText={setDistance}
-                    />
-                    <TouchableOpacity style={styles.dropdownTriggerSmall} onPress={toggleDistanceUnitDropdown}>
-                        <Text>{distanceUnit ? distanceUnit : "Unit"}</Text>
-                    </TouchableOpacity>
-                    <Modal
-                        visible={showDistanceUnitDropdown}
-                        animationType="slide"
-                        transparent={true}
-                    >
-                        <View style={styles.modalContainer}>
-                            {distanceUnits.map((unit, index) => (
-                                <TouchableOpacity
-                                    key={index}
-                                    style={styles.dropdownItem}
-                                    onPress={() => selectDistanceUnit(unit)}
-                                >
-                                    <Text>{unit}</Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                    </Modal>
-                </View>
 
                 <TouchableOpacity style={styles.nextButton} onPress={handleNext}>
                     <Text style={styles.nextButtonText}>Next</Text>
                 </TouchableOpacity>
             </ScrollView>
-        </TouchableWithoutFeedback>
+        </View>
     );
 };
 
@@ -317,6 +246,14 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginTop: 40,
         borderRadius: 5,
+    },
+    absoluteBackButton: {
+        position: 'absolute',
+        top: 50, // Move lower to avoid status bar/dynamic island
+        left: 10,
+        zIndex: 9999,
+        backgroundColor: 'transparent',
+        padding: 4,
     },
     nextButtonText: {
         color: '#fff',
